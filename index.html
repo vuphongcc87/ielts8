@@ -124,6 +124,14 @@ details summary{cursor:pointer;font-weight:600;color:var(--brand);padding:4px 0}
 #update{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top));z-index:40;background:var(--card);border:1px solid var(--brand);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 #update[hidden]{display:none}
 .hr{height:1px;background:var(--line);margin:12px 0}
+.qitem{padding:12px 0;border-top:1px solid var(--line);font-size:16px}
+.qgroup .qitem:first-of-type{border-top:0}
+.opts{background:var(--soft);border-radius:12px;padding:8px 10px;font-size:14.5px;margin:6px 0;line-height:1.5}
+.mcq{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.mcq button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 10px;text-align:left;font:inherit;font-size:15px;cursor:pointer}
+.mcq button.on{border-color:var(--brand);background:var(--soft);color:var(--brand)}
+.seg button:disabled,.mcq button:disabled{cursor:default}
+.passage p{margin:12px 0;line-height:1.7;font-size:16.5px}
 </style>
 </head>
 <body>
@@ -143,6 +151,7 @@ details summary{cursor:pointer;font-weight:600;color:var(--brand);padding:4px 0}
 <div id="toast"></div>
 <div id="update" hidden><span class="grow small">Có bản mới của app.</span><button class="btn sm primary" id="doUpdate">Cập nhật</button></div>
 <script src="data.js"></script>
+<script src="tests.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

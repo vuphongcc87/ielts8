@@ -2,7 +2,7 @@
 /* App IELTS 8.0 (Đợt 1). Chạy hoàn toàn trong máy:
    dữ liệu ở localStorage, bản ghi âm ở IndexedDB, không gửi gì lên mạng. */
 
-const APP_VERSION = '1.1 (28/11/2026)';
+const APP_VERSION = '1.2 (28/11/2026)';
 
 /* ---------- tiện ích ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -44,7 +44,7 @@ async function copyText(t) {
 
 /* ---------- lưu trữ ---------- */
 const KEY = 'ielts8';
-const blank = () => ({ v: 1, settings: { examDate: '2027-02-11', startDate: ymd(), voice: '', rate: 1, lastBackup: 0 }, tests: [], writings: [], speakings: [], drills: [], errors: [], drafts: {} });
+const blank = () => ({ v: 1, settings: { examDate: '2027-02-11', startDate: ymd(), voice: '', rate: 1, lastBackup: 0 }, tests: [], writings: [], speakings: [], drills: [], lparts: [], errors: [], drafts: {} });
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
@@ -239,6 +239,8 @@ const ROUTES = {
   speak: { tab: 'speak', title: 'Nói', fn: vSpeak },
   sheet: { tab: a => a === 'R' ? 'read' : 'listen', back: a => a === 'R' ? 'read' : 'listen', title: a => a === 'R' ? 'Chấm đề Đọc' : 'Chấm đề Nghe', fn: vSheet },
   drill: { tab: 'listen', back: 'listen', title: 'Bẫy chính tả Nghe', fn: vDrill },
+  rtest: { tab: 'read', back: 'read', title: 'Làm đề Đọc', fn: vRTest },
+  ltest: { tab: 'listen', back: 'listen', title: 'Làm đề Nghe', fn: vLTest },
   writer: { tab: 'write', back: 'write', title: 'Viết bài', fn: vWriter },
   essay: { tab: 'write', back: 'write', title: 'Bài đã viết', fn: vEssay },
   speaker: { tab: 'speak', back: 'speak', title: 'Luyện nói', fn: vSpeaker },
@@ -323,6 +325,7 @@ function topKinds() {
   DB.errors.forEach(e => add(`${SKILL_NAME[e.skill]}: ${e.kind}`));
   DB.tests.forEach(t => (t.wrongs || []).forEach(w => { if (w.kind) add(`${SKILL_NAME[t.type]}: ${w.kind}`); }));
   DB.drills.forEach(d => Object.entries(d.wrongKinds || {}).forEach(([k, n]) => add(`Nghe: ${k}`, n)));
+  (DB.lparts || []).forEach(d => Object.entries(d.wrongKinds || {}).forEach(([k, n]) => add(`Nghe: ${k}`, n)));
   return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 4);
 }
 
@@ -434,6 +437,7 @@ function testSources(type) {
 function vListen(el) {
   const last = DB.drills.slice().sort((a, b) => b.ts - a.ts)[0];
   el.innerHTML = `
+  ${ownListenCard()}
   ${testSources('L')}
   <div class="card"><h2>Bẫy chính tả</h2>
     <p class="small">Máy đọc giọng Anh: tên đánh vần, số điện thoại, ngày tháng, giá tiền, mã bưu chính, giờ, và câu người nói đổi ý. Chị gõ lại, sai một chữ là mất câu như thi thật.</p>
@@ -458,6 +462,7 @@ function vListen(el) {
 /* ---------- ĐỌC ---------- */
 function vRead(el) {
   el.innerHTML = `
+  ${ownReadCard()}
   ${testSources('R')}
   <div class="card"><h2>Chấm đề Đọc thật</h2>
     <p class="small">Có đồng hồ 60 phút và nhắc nhịp từng bài. Làm đề xong bấm câu sai vào, app đổi ra band Academic.</p>
@@ -736,6 +741,223 @@ function drillSummary(el) {
     wrong.forEach(x => addError('L', x.it.kind, `${x.it.label.replace(/[\s:£_]+$/, '')}: chị gõ "${x.r.typed}"`, `Đáp án: ${x.it.answer}. ${x.it.tip}`, 'Bẫy chính tả'));
     save(); tl.disabled = true; tl.textContent = 'Đã ghi vào sổ lỗi';
   };
+}
+
+/* ---------- ĐỀ TỰ SOẠN TRONG APP (Đợt 2) ---------- */
+const GROUP_KIND = { tfng: 'True / False / Not Given', ynng: 'Yes / No / Not Given', headings: 'Matching headings', mcq: 'Trắc nghiệm', gap: 'Hoàn thành câu', summary: 'Tóm tắt (summary)', endings: 'Nối vế câu', form: 'Điền form / ghi chú', notes: 'Điền form / ghi chú' };
+const isTextQ = t => t === 'gap' || t === 'form' || t === 'notes';
+const normAns = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.,;!]+$/, '');
+const countQ = groups => groups.reduce((s, g) => s + g.items.length, 0);
+function itemOk(g, it, v) {
+  if (v === undefined || v === null || String(v).trim() === '') return false;
+  if (isTextQ(g.type)) return it.digits ? String(v).replace(/\D/g, '') === it.a[0] : it.a.map(normAns).includes(normAns(v));
+  return String(v) === it.a;
+}
+function scoreGroups(groups, ans) {
+  let raw = 0, total = 0; const wrongs = [];
+  groups.forEach(g => g.items.forEach(it => { total++; if (itemOk(g, it, ans[it.n])) raw++; else wrongs.push({ q: it.n, kind: it.k || GROUP_KIND[g.type], g, it }); }));
+  return { raw, total, wrongs };
+}
+function groupHTML(g, ans, done) {
+  const first = g.items[0].n, last = g.items[g.items.length - 1].n;
+  let h = `<div class="qgroup"><p class="small" style="margin-top:14px"><b>Questions ${first}${last !== first ? ' to ' + last : ''}</b></p><p class="small muted">${esc(g.instr)}</p>`;
+  if (g.heading) h += `<p><b>${esc(g.heading)}</b></p>`;
+  if (g.options) h += `<div class="opts">${g.options.map(([k, t]) => `<div><b>${esc(k)}</b>&nbsp; ${esc(t)}</div>`).join('')}</div>`;
+  h += g.items.map(it => {
+    const v = ans[it.n], ok = done ? itemOk(g, it, v) : null, dis = done ? 'disabled' : '';
+    let ctl;
+    if (g.type === 'tfng' || g.type === 'ynng') {
+      const ch = g.type === 'tfng' ? ['TRUE', 'FALSE', 'NOT GIVEN'] : ['YES', 'NO', 'NOT GIVEN'];
+      ctl = `<div class="seg">${ch.map(c => `<button data-n="${it.n}" data-v="${c}" class="${v === c ? 'on' : ''}" ${dis}>${c}</button>`).join('')}</div>`;
+    } else if (g.type === 'mcq') {
+      ctl = `<div class="mcq">${it.opts.map(([k, t]) => `<button data-n="${it.n}" data-v="${k}" class="${v === k ? 'on' : ''}" ${dis}><b>${k}</b>&nbsp; ${esc(t)}</button>`).join('')}</div>`;
+    } else if (g.options) {
+      ctl = `<select data-n="${it.n}" ${dis} style="margin-top:6px">${opts([['', 'Chọn'], ...g.options.map(([k, t]) => [k, k + '. ' + t])], v || '')}</select>`;
+    } else {
+      ctl = `<input data-n="${it.n}" value="${esc(v || '')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ${dis} style="margin-top:6px">`;
+    }
+    const qt = it.q.includes('___') ? esc(it.q).replace('___', `<b>(${it.n})</b> ______`) : `<b>${it.n}.</b> ${esc(it.q)}`;
+    const right = isTextQ(g.type) ? it.a[0] : it.a;
+    const fb = done ? `<div class="res ${ok ? 'ok' : 'bad'}" style="margin-top:6px"><b>${ok ? '✓ Đúng' : '✗ Sai'}</b>${ok ? '' : `. Đáp án: <b>${esc(right)}</b>${v ? `, chị trả lời: ${esc(v)}` : ', chị bỏ trống'}`}<div class="small" style="margin-top:4px">${esc(it.why)}</div></div>` : '';
+    return `<div class="qitem">${qt}${ctl}${fb}</div>`;
+  }).join('');
+  return h + '</div>';
+}
+function bindAnswers(root, st, onChange) {
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button[data-n][data-v]'); if (!b || st.done) return;
+    st.ans[b.dataset.n] = b.dataset.v;
+    $$('button', b.parentElement).forEach(x => x.classList.toggle('on', x === b));
+    saveSoon(); if (onChange) onChange();
+  });
+  const put = e => { const t = e.target; if (t.dataset && t.dataset.n && !st.done) { st.ans[t.dataset.n] = t.value; saveSoon(); if (onChange) onChange(); } };
+  root.addEventListener('input', put); root.addEventListener('change', put);
+}
+function wrongsToLog(skill, title, wrongs, ans) {
+  wrongs.forEach(w => addError(skill, w.kind, `${title}, câu ${w.q}: ${w.it.q.replace('___', '______')}${ans[w.q] ? ` (chị trả lời: ${ans[w.q]})` : ' (bỏ trống)'}`,
+    `Đáp án ${isTextQ(w.g.type) ? w.it.a[0] : w.it.a}. ${w.it.why}`, title));
+  save();
+}
+
+function ownReadCard() {
+  return `<div class="card" style="border:2px solid var(--brand)"><h2>Đề Đọc trong app</h2>
+    <p class="small">Đề tự soạn đủ 3 bài, 40 câu, 60 phút như thi thật. Nộp bài là chấm ngay, câu nào cũng có giải thích vì sao đúng sai.</p>
+    ${READ_TESTS.map(t => {
+      const done = DB.tests.filter(x => x.ownId === t.id).sort(byTs).slice(-1)[0], dr = DB.drafts['rt:' + t.id];
+      return `<a class="item" href="#rtest/${t.id}"><div class="grow"><div class="t">${esc(t.title)}</div><div class="s">${t.passages.map(p => esc(p.title)).join(' · ')}${dr && !dr.done ? ' · <span class="warn">đang làm dở</span>' : ''}</div></div>${done ? `<span class="chip ${done.band >= 8 ? 'ok' : ''}">${done.raw}/40</span>` : ''}<span class="arrow">›</span></a>`;
+    }).join('')}
+    <p class="tiny muted">Mỗi bài ở đây khoảng 600 chữ, ngắn hơn đề thật (750 đến 900 chữ), nên chị cố làm xong trong 50 phút. Điểm đề tự soạn có thể lệch đề thật khoảng 0.5. Đề mới sẽ thêm dần.</p></div>`;
+}
+function ownListenCard() {
+  return `<div class="card" style="border:2px solid var(--brand)"><h2>Đề Nghe trong app</h2>
+    <p class="small">iPhone đọc bằng 2 giọng, chị đọc câu hỏi trước rồi vừa nghe vừa điền, nộp là chấm ngay kèm giải thích. Giọng máy rõ và đều hơn băng thật, nên điểm ở đây để luyện, không tính vào điểm dự đoán.</p>
+    ${LISTEN_TESTS.map(t => t.parts.map((p, i) => {
+      const last = DB.lparts.filter(x => x.test === t.id && x.part === p.name).sort(byTs).slice(-1)[0];
+      return `<a class="item" href="#ltest/${t.id}-${i}"><div class="grow"><div class="t">${esc(t.title)}: ${esc(p.name)}</div><div class="s">${esc(p.topic)} · ${countQ(p.groups)} câu</div></div>${last ? `<span class="chip ${last.raw === last.total ? 'ok' : ''}">${last.raw}/${last.total}</span>` : ''}<span class="arrow">›</span></a>`;
+    }).join('')).join('')}
+    <p class="tiny muted">Đề mới sẽ thêm dần.</p></div>`;
+}
+
+const readPace = sec => { const m = sec / 60; return sec <= 0 ? 'Bấm Bắt đầu khi lật đề.' : m < 20 ? 'Bài 1: nên xong trước phút 17 đến 20.' : m < 40 ? 'Bài 2: nên xong trước phút 40.' : m < 60 ? 'Bài 3: chừa 2 đến 3 phút cuối soát lại.' : 'Hết giờ. Thi thật là bị thu bài.'; };
+
+function vRTest(el, id) {
+  const t = READ_TESTS.find(x => x.id === id);
+  if (!t) { el.innerHTML = '<div class="card">Không tìm thấy đề.</div>'; return; }
+  const key = 'rt:' + id;
+  const st = DB.drafts[key] || (DB.drafts[key] = { ans: {}, acc: 0, start: 0, p: 0, view: 'text', done: false });
+  const allGroups = t.passages.flatMap(p => p.groups);
+  const answered = () => Object.values(st.ans).filter(v => String(v).trim()).length;
+  let result = '';
+  if (st.done) {
+    const sc = scoreGroups(allGroups, st.ans), band = rawToBand('R', sc.raw);
+    const per = t.passages.map((p, i) => `Bài ${i + 1}: ${scoreGroups(p.groups, st.ans).raw}/${countQ(p.groups)}`).join(' · ');
+    const kinds = {}; sc.wrongs.forEach(w => { kinds[w.kind] = (kinds[w.kind] || 0) + 1; });
+    result = `<div class="card"><div class="row between"><div>Đúng <b>${sc.raw}</b>/40</div><div class="big ${band >= 8 ? 'ok' : ''}">${fmtB(band)}</div></div>
+      <p class="small muted">${per}${st.mins ? ` · ${st.mins} phút` : ''}</p>
+      ${sc.wrongs.length ? `<p class="small">Sai nhiều nhất: ${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} (${n})`).join(', ')}</p>` : '<p class="ok">Không sai câu nào.</p>'}
+      <p class="small muted">Kéo xuống xem từng câu kèm giải thích. Đổi Bài 1, 2, 3 ở trên.</p>
+      ${sc.wrongs.length ? `<button class="btn soft block" id="toLog">Ghi ${sc.wrongs.length} câu sai vào sổ lỗi</button>` : ''}</div>`;
+  }
+  const P = t.passages[st.p];
+  el.innerHTML = `
+  <div class="sticky"><div class="card" id="tbox" style="margin:0;padding:10px 12px">
+    <div class="row between"><div><div class="timer" style="font-size:24px">60:00</div><div class="tiny muted" id="pace"></div></div>
+      ${st.done ? '<span class="chip ok">Đã nộp</span>' : '<div class="row"><button class="btn sm primary" data-tm="toggle">Bắt đầu</button><button class="btn sm" data-tm="reset">Làm lại</button></div>'}</div>
+    <div class="seg" id="pseg">${t.passages.map((p, i) => `<button data-p="${i}" class="${i === st.p ? 'on' : ''}">Bài ${i + 1}</button>`).join('')}</div>
+    <div class="seg" id="vseg" style="margin-bottom:0"><button data-view="text" class="${st.view === 'text' ? 'on' : ''}">📄 Bài đọc</button><button data-view="q" class="${st.view === 'q' ? 'on' : ''}">✏️ Câu hỏi</button></div>
+  </div></div>
+  ${result}
+  <div class="card" id="pane">${st.view === 'text'
+    ? `<h2>Reading Passage ${st.p + 1}</h2><h3 style="margin-top:4px">${esc(P.title)}</h3><div class="passage">${P.paras.map(([k, x]) => `<p><b>${k}</b>&nbsp; ${esc(x)}</p>`).join('')}</div>`
+    : P.groups.map(g => groupHTML(g, st.ans, st.done)).join('')}</div>
+  ${st.done ? '<button class="btn danger block" id="redo">Xóa bài làm, làm lại đề này</button>'
+    : `<p class="small muted" id="cnt">Đã trả lời ${answered()}/40 câu.</p><button class="btn primary block" id="submit">Nộp bài, chấm điểm</button>`}`;
+
+  const tbox = $('#tbox', el);
+  if (st.done) { $('.timer', tbox).textContent = st.mins ? `${st.mins} phút` : 'Đã nộp'; }
+  else bindTimer(tbox, st, 3600, saveSoon, sec => { const p = $('#pace', el); if (p) p.textContent = readPace(sec); });
+  $('#pseg', el).onclick = e => { const b = e.target.closest('[data-p]'); if (b) { st.p = +b.dataset.p; save(); route(); } };
+  $('#vseg', el).onclick = e => { const b = e.target.closest('[data-view]'); if (b) { st.view = b.dataset.view; save(); route(); } };
+  bindAnswers($('#pane', el), st, () => { const c = $('#cnt', el); if (c) c.textContent = `Đã trả lời ${answered()}/40 câu.`; });
+  const sb = $('#submit', el);
+  if (sb) sb.onclick = () => {
+    const left = 40 - answered();
+    if (left > 0 && !confirm(`Còn ${left} câu bỏ trống. Thi thật thì cứ đoán, bỏ trống chắc chắn mất điểm. Nộp luôn?`)) return;
+    st.mins = elapsed(st) > 60000 ? Math.round(elapsed(st) / 60000) : 0; st.acc = elapsed(st); st.start = 0;
+    const sc = scoreGroups(allGroups, st.ans);
+    DB.tests.push({ id: uid(), ts: Date.now(), date: ymd(), type: 'R', source: t.title + ' (trong app)', ownId: t.id, raw: sc.raw, band: rawToBand('R', sc.raw), minutes: st.mins,
+      wrongs: sc.wrongs.map(w => ({ q: w.q, kind: w.kind })) });
+    st.done = true; st.view = 'q'; save(); toast(`Đúng ${sc.raw}/40, band ${fmtB(rawToBand('R', sc.raw))}`); route();
+  };
+  const rd = $('#redo', el);
+  if (rd) rd.onclick = () => { if (!confirm('Xóa bài làm để làm lại từ đầu? Điểm lần trước vẫn giữ.')) return; delete DB.drafts[key]; save(); route(); };
+  const tl = $('#toLog', el);
+  if (tl) tl.onclick = () => { wrongsToLog('R', t.title, scoreGroups(allGroups, st.ans).wrongs, st.ans); tl.disabled = true; tl.textContent = 'Đã ghi vào sổ lỗi'; };
+}
+
+/* Phát hội thoại: xếp hết câu vào hàng đợi ngay lúc bấm (iPhone đòi phải trong lúc bấm). */
+let LQ = [];
+function pickPair() {
+  loadVoices();
+  const gb = VOICES.filter(v => /en[-_]GB/i.test(v.lang)), pool = gb.length >= 2 ? gb : VOICES;
+  const fem = /kate|serena|martha|stephanie|samantha|karen|moira|tessa|fiona|victoria|allison|ava|susan|zira|hazel|libby|sonia|female|woman/i;
+  const mal = /daniel|arthur|oliver|fred|aaron|rishi|alex|tom|david|mark|george|ryan|male/i;
+  const A = pool.find(v => fem.test(v.name)) || pool[0] || null;
+  const B = pool.find(v => v !== A && mal.test(v.name)) || pool.find(v => v !== A) || A;
+  return { A, B };
+}
+function playScript(script, onLine, onDone, onstatus) {
+  const st = s => { if (onstatus) onstatus(s); };
+  if (!('speechSynthesis' in window)) { toast('Máy này không có giọng đọc'); st('error:none'); return; }
+  unlockAudio();
+  const ss = speechSynthesis; if (ss.speaking || ss.pending) ss.cancel();
+  const { A, B } = pickPair(), same = A === B, rate = Number(DB.settings.rate) || 1;
+  let started = false; LQ = [];
+  script.forEach(([sp, text], i) => {
+    const u = new SpeechSynthesisUtterance(text), v = sp === 'A' ? A : B;
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
+    u.rate = rate; u.volume = 1; u.pitch = same ? (sp === 'A' ? 1.25 : 0.85) : 1;
+    u.onstart = () => { if (!started) { started = true; st('start'); } if (onLine) onLine(i); };
+    u.onerror = e => { const er = e && e.error; if (er !== 'canceled' && er !== 'interrupted') { started = true; st('error:' + (er || '')); } };
+    if (i === script.length - 1) u.onend = () => { st('end'); if (onDone) onDone(); };
+    LQ.push(u); ss.speak(u);
+  });
+  ss.resume();
+  setTimeout(() => { if (!started) st('silent'); }, 3000);
+}
+
+function vLTest(el, arg) {
+  const m = String(arg).match(/^(.+)-(\d+)$/), t = m && LISTEN_TESTS.find(x => x.id === m[1]), P = t && t.parts[+m[2]];
+  if (!P) { el.innerHTML = '<div class="card">Không tìm thấy đề.</div>'; return; }
+  const key = 'lt:' + arg, total = countQ(P.groups);
+  const st = DB.drafts[key] || (DB.drafts[key] = { ans: {}, plays: 0, done: false });
+  let result = '';
+  if (st.done) {
+    const sc = scoreGroups(P.groups, st.ans);
+    result = `<div class="card"><div class="row between"><div>Đúng <b>${sc.raw}</b>/${total}</div><span class="chip ${sc.raw === total ? 'ok' : ''}">${st.plays > 1 ? 'có nghe lại' : 'nghe 1 lần'}</span></div>
+      <p class="small muted">Thi thật mỗi phần 10 câu. Mốc 8.0 cả bài là 35/40, tức mỗi phần chỉ được sai khoảng 1 câu.</p>
+      ${sc.wrongs.length ? `<button class="btn soft block" id="toLog">Ghi ${sc.wrongs.length} câu sai vào sổ lỗi</button>` : '<p class="ok">Không sai câu nào.</p>'}</div>`;
+  }
+  el.innerHTML = `
+  <div class="card"><div class="row between"><b>${esc(t.title)}: ${esc(P.name)}</b><span class="chip">${esc(P.topic)}</span></div>
+    <p class="small muted" style="margin-top:6px">${esc(P.intro)}</p>
+    ${st.done ? '' : '<p class="small">Như thi thật: đọc lướt câu hỏi bên dưới trước, rồi bấm Phát và vừa nghe vừa điền. Thi thật chỉ nghe 1 lần.</p>'}
+    <button class="btn primary block" id="lplay">${st.plays ? '▶ Nghe lại' : '▶ Phát'}</button>
+    <div class="row" style="margin-top:6px"><button class="btn sm" id="lpause">⏸ Tạm dừng</button><button class="btn sm" id="lstop">⏹ Dừng</button><span class="small muted grow" id="lprog"></span></div>
+    <p class="small" id="sstat">${st.plays ? '' : `<span class="muted">${SOUND_HINT}</span>`}</p>
+  </div>
+  ${result}
+  <div class="card" id="pane">${P.groups.map(g => groupHTML(g, st.ans, st.done)).join('')}</div>
+  ${st.done ? `<div class="card"><details><summary>Xem lời thoại</summary>${P.script.map(([sp, x]) => `<p class="small"><b>${sp === 'A' ? 'Woman' : sp === 'B' ? 'Man' : 'Speaker'}:</b> ${esc(x)}</p>`).join('')}</details></div><button class="btn danger block" id="redo">Xóa bài làm, làm lại phần này</button>`
+    : '<button class="btn primary block" id="submit">Nộp bài, chấm điểm</button>'}`;
+  const prog = $('#lprog', el), sstat = $('#sstat', el);
+  $('#lplay', el).onclick = () => {
+    if (st.plays && !st.done && !confirm('Thi thật không được nghe lại. Vẫn nghe lại để luyện?')) return;
+    st.plays++; save(); $('#lplay', el).textContent = '▶ Nghe lại'; $('#lpause', el).textContent = '⏸ Tạm dừng';
+    playScript(P.script, i => { prog.textContent = `Đang phát ${i + 1}/${P.script.length}`; }, () => { prog.textContent = 'Hết bài nghe.'; }, s => soundStatus(sstat, s));
+  };
+  $('#lpause', el).onclick = () => {
+    if (!('speechSynthesis' in window)) return;
+    if (speechSynthesis.paused) { speechSynthesis.resume(); $('#lpause', el).textContent = '⏸ Tạm dừng'; }
+    else { speechSynthesis.pause(); $('#lpause', el).textContent = '▶ Chạy tiếp'; }
+  };
+  $('#lstop', el).onclick = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); prog.textContent = 'Đã dừng.'; };
+  onLeave(() => { if ('speechSynthesis' in window) speechSynthesis.cancel(); });
+  bindAnswers($('#pane', el), st);
+  const sb = $('#submit', el);
+  if (sb) sb.onclick = () => {
+    const left = total - Object.values(st.ans).filter(v => String(v).trim()).length;
+    if (left > 0 && !confirm(`Còn ${left} câu bỏ trống. Nộp luôn?`)) return;
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    const sc = scoreGroups(P.groups, st.ans), wk = {};
+    sc.wrongs.forEach(w => { wk[w.kind] = (wk[w.kind] || 0) + 1; });
+    DB.lparts.push({ id: uid(), ts: Date.now(), date: ymd(), test: t.id, part: P.name, raw: sc.raw, total, plays: st.plays, wrongKinds: wk });
+    st.done = true; save(); toast(`Đúng ${sc.raw}/${total}`); route();
+  };
+  const rd = $('#redo', el);
+  if (rd) rd.onclick = () => { if (!confirm('Xóa bài làm để làm lại phần này?')) return; delete DB.drafts[key]; save(); route(); };
+  const tl = $('#toLog', el);
+  if (tl) tl.onclick = () => { wrongsToLog('L', `${t.title} ${P.name}`, scoreGroups(P.groups, st.ans).wrongs, st.ans); tl.disabled = true; tl.textContent = 'Đã ghi vào sổ lỗi'; };
 }
 
 /* ---------- VIẾT ---------- */
@@ -1237,7 +1459,7 @@ async function exportBackup() {
   done(); toast('Đã tải file sao lưu');
 }
 function mergeDB(inc) {
-  ['tests', 'writings', 'speakings', 'drills', 'errors'].forEach(k => {
+  ['tests', 'writings', 'speakings', 'drills', 'lparts', 'errors'].forEach(k => {
     const map = new Map(DB[k].map(x => [x.id, x]));
     (inc[k] || []).forEach(x => {
       if (!x || !x.id) return;

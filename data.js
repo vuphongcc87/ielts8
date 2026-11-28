@@ -7,7 +7,7 @@ const BAND_R = [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],
 
 const KINDS = {
   L: ["Điền form / ghi chú", "Chính tả tên, chữ", "Số, ngày, giờ, giá", "Người nói đổi ý", "Thiếu s số nhiều", "Quá số chữ cho phép", "Trắc nghiệm", "Bản đồ / sơ đồ", "Nối (matching)", "Hoàn thành câu", "Lạc mất chỗ đang nghe"],
-  R: ["True / False / Not Given", "Yes / No / Not Given", "Matching headings", "Thông tin ở đoạn nào", "Matching features", "Hoàn thành câu", "Tóm tắt (summary)", "Trắc nghiệm", "Trả lời ngắn", "Điền sơ đồ", "Hết giờ / làm ẩu"],
+  R: ["True / False / Not Given", "Yes / No / Not Given", "Matching headings", "Thông tin ở đoạn nào", "Matching features", "Nối vế câu", "Hoàn thành câu", "Tóm tắt (summary)", "Trắc nghiệm", "Trả lời ngắn", "Điền sơ đồ", "Hết giờ / làm ẩu"],
   W: ["Task 1: thiếu overview", "Task 1: sai số liệu", "Task 1: so sánh yếu", "Task 2: lạc đề / thiếu ý", "Task 2: ý chưa sâu", "Bố cục, chia đoạn", "Từ nối gượng", "Collocation, chọn từ", "Văn phong (quá nói, quá sến)", "Mạo từ a / an / the", "Câu phức sai", "Dấu câu", "Thiếu chữ", "Hết giờ"],
   S: ["Ngập ngừng, ngắt quãng", "Part 2 hết ý trước 2 phút", "Part 3 trả lời cạn", "Từ vựng lặp", "Thành ngữ gượng", "Sai ngữ pháp", "Nuốt âm cuối", "Trọng âm, ngữ điệu", "Nói quá nhanh"]
 };
