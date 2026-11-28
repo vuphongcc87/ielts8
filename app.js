@@ -2,12 +2,13 @@
 /* App IELTS 8.0 (Đợt 1). Chạy hoàn toàn trong máy:
    dữ liệu ở localStorage, bản ghi âm ở IndexedDB, không gửi gì lên mạng. */
 
-const APP_VERSION = '1.2 (28/11/2026)';
+const APP_VERSION = '1.3 (28/11/2026)';
 
 /* ---------- tiện ích ---------- */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nz = (v, d) => (v === null || v === undefined) ? d : v; /* thay cho ?? để iPhone đời cũ chạy được */
+const esc = s => String(nz(s, '')).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const pad = n => String(n).padStart(2, '0');
 const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -22,7 +23,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 const fmtB = b => (b === null || b === undefined || b === '' || isNaN(b)) ? '?' : Number(b).toFixed(1);
 const mmss = sec => { const s = Math.abs(Math.round(sec)); return `${sec < -0.5 ? '+' : ''}${Math.floor(s / 60)}:${pad(s % 60)}`; };
 const countWords = t => (String(t).trim().match(/\S+/g) || []).length;
-const opts = (list, sel) => list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(v) === String(sel ?? '') ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
+const opts = (list, sel) => list.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(v) === String(nz(sel, '')) ? ' selected' : ''}>${esc(l)}</option>`; }).join('');
 const BAND_OPTS = [9, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4];
 const bandOpts = (sel, blank) => opts([['', blank], ...BAND_OPTS.map(b => [b, fmtB(b)])], sel);
 const elapsed = st => (st.acc || 0) + (st.start ? Date.now() - st.start : 0);
@@ -337,7 +338,7 @@ function gapTip(now) {
 function calcCard(now) {
   return `<div class="card"><h2>Máy tính 7.75</h2>
   <p class="small muted">Trung bình 4 kỹ năng từ 7.75 là được làm tròn lên 8.0. Chọn thử điểm từng kỹ năng:</p>
-  <div class="grid4">${['L', 'R', 'W', 'S'].map(k => `<div><label>${SKILL_NAME[k]}</label><select data-calc="${k}">${opts(BAND_OPTS.map(b => [b, fmtB(b)]), now[k] ?? (k === 'L' || k === 'R' ? 8.5 : 7))}</select></div>`).join('')}</div>
+  <div class="grid4">${['L', 'R', 'W', 'S'].map(k => `<div><label>${SKILL_NAME[k]}</label><select data-calc="${k}">${opts(BAND_OPTS.map(b => [b, fmtB(b)]), nz(now[k], (k === 'L' || k === 'R' ? 8.5 : 7)))}</select></div>`).join('')}</div>
   <div id="calcOut" class="res"></div></div>`;
 }
 function bindCalc(root) {
@@ -1092,7 +1093,7 @@ function vEssay(el, id) {
   <div class="card"><div class="row between"><span class="chip">Task ${w.task}</span><span class="small muted">${dmy(w.date)} · ${w.words} chữ${w.minutes ? ` · ${w.minutes} phút` : ''}</span></div><p class="prompt">${esc(w.ptext)}</p>${p && w.task === 1 ? renderChart(p.chart) : ''}</div>
   <div class="card"><h2>Bài của chị</h2><p class="prompt">${esc(w.text)}</p></div>
   <div class="card"><h2>Điểm</h2>
-    <label for="ai">Band AI chấm</label><select id="ai">${bandOpts(w.ai ?? '', 'Chưa chấm')}</select>
+    <label for="ai">Band AI chấm</label><select id="ai">${bandOpts(nz(w.ai, ''), 'Chưa chấm')}</select>
     <p class="small" id="safe"></p>
     <label for="fb">Nhận xét của AI</label><textarea id="fb" style="min-height:140px">${esc(w.fb || '')}</textarea>
     <button class="btn soft block" id="copy" style="margin-top:10px">Chép lại lệnh chấm</button>
@@ -1367,7 +1368,7 @@ function vTalk(el, id) {
   <div class="card"><div class="row between"><span class="chip">${s.mode === 'full' ? 'Đủ 3 phần' : s.mode === 'p1' ? 'Part 1' : 'Part 2 + 3'}</span><span class="small muted">${dmy(s.date)}</span></div>
     ${s.items.filter(x => x.text || x.audio).map(x => `<div style="padding:10px 0;border-top:1px solid var(--line);margin-top:8px"><div class="small muted">${x.part}</div><b>${esc(x.q)}</b>${x.audio ? `<div class="rec"><audio controls preload="metadata" data-audio="${x.audio}"></audio>${x.secs ? `<span class="tiny muted">${x.secs} giây</span>` : ''}</div>` : ''}${x.text ? `<p class="small">${esc(x.text)}</p>` : ''}</div>`).join('')}</div>
   <div class="card"><h2>Điểm</h2>
-    <label for="ai">Band ước AI chấm (chưa tính phát âm)</label><select id="ai">${bandOpts(s.ai ?? '', 'Chưa chấm')}</select>
+    <label for="ai">Band ước AI chấm (chưa tính phát âm)</label><select id="ai">${bandOpts(nz(s.ai, ''), 'Chưa chấm')}</select>
     <p class="small" id="safe"></p>
     <p class="small muted">Tự soi phát âm: đạt ${selfOk}/${SELF.length} điểm.</p>
     <label for="fb">Nhận xét của AI</label><textarea id="fb" style="min-height:140px">${esc(s.fb || '')}</textarea>

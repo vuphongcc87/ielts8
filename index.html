@@ -150,8 +150,32 @@ details summary{cursor:pointer;font-weight:600;color:var(--brand);padding:4px 0}
 </nav>
 <div id="toast"></div>
 <div id="update" hidden><span class="grow small">Có bản mới của app.</span><button class="btn sm primary" id="doUpdate">Cập nhật</button></div>
-<script src="data.js"></script>
-<script src="tests.js"></script>
-<script src="app.js"></script>
+<div id="errbox" hidden style="position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#fee2e2;color:#7f1d1d;border:2px solid #dc2626;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45;max-height:60vh;overflow:auto"></div>
+<script>
+/* Khung báo lỗi: viết kiểu cũ để iPhone đời nào cũng chạy được. Có lỗi thì hiện chữ đỏ, chị chụp màn hình gửi anh. */
+(function () {
+  var box = document.getElementById('errbox'), shown = {};
+  function ua() { var m = navigator.userAgent.match(/OS (\d+)_(\d+)/); return (m ? 'iOS ' + m[1] + '.' + m[2] : navigator.userAgent.slice(0, 90)) + (navigator.standalone ? ', mở từ icon' : ', mở trong trình duyệt'); }
+  window.showErr = function (msg) {
+    if (shown[msg]) return; shown[msg] = 1; box.hidden = false;
+    box.innerHTML += (box.innerHTML ? '<hr>' : '<b>App gặp lỗi. Chị chụp màn hình này gửi anh nhé.</b><br>') + String(msg).replace(/</g, '&lt;') + '<br><small>' + ua() + '</small>';
+  };
+  window.onerror = function (m, src, line) { showErr(m + ' (' + String(src || '').split('/').pop() + ':' + line + ')'); };
+  window.addEventListener('unhandledrejection', function (e) { showErr('Lỗi ngầm: ' + (e.reason && e.reason.message || e.reason)); });
+  var inApp = /Zalo|FBAN|FBAV|Instagram|Line\/|CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+  if (inApp && /iPhone|iPad/.test(navigator.userAgent)) {
+    var n = document.createElement('div');
+    n.style.cssText = 'background:#fef9c3;color:#713f12;padding:10px 14px;font-size:15px;border-bottom:1px solid #facc15';
+    n.innerHTML = '<b>Chị đang mở app trong Zalo hoặc Chrome.</b> Ở đây app không chạy đủ (không tiếng, không cài được). Chị bấm nút <b>...</b> hoặc biểu tượng la bàn, chọn <b>Mở bằng Safari</b>.';
+    document.body.insertBefore(n, document.body.firstChild);
+  }
+  window.addEventListener('load', function () {
+    setTimeout(function () { var a = document.getElementById('app'); if (a && !a.innerHTML.trim()) showErr('App chưa vẽ được màn hình nào (có thể iPhone quá cũ hoặc tải thiếu file).'); }, 2500);
+  });
+})();
+</script>
+<script src="data.js?v=4"></script>
+<script src="tests.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
