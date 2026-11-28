@@ -228,7 +228,10 @@ const SPELL = {
 
 /* ---------- ĐỀ ĐO ĐẦU VÀO / NGUỒN ĐỀ ---------- */
 const LINKS = {
-  familiar: "https://takeielts.britishcouncil.org/take-ielts/prepare/ielts-on-computer/familiarisation-test",
+  familiar: "https://takeielts.britishcouncil.org/prepare/ielts-free-practice-mock-tests/ielts-familiarisation-test",
+  bcListening: "https://takeielts.britishcouncil.org/prepare/ielts-free-practice-mock-tests/academic/listening",
+  bcReading: "https://takeielts.britishcouncil.org/prepare/ielts-free-practice-mock-tests/academic/reading",
+  ieltsSample: "https://www.ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test",
   chatgpt: "https://chatgpt.com/",
   gemini: "https://gemini.google.com/app",
   claude: "https://claude.ai/new"

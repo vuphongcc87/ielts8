@@ -2,7 +2,7 @@
 /* App IELTS 8.0 (Đợt 1). Chạy hoàn toàn trong máy:
    dữ liệu ở localStorage, bản ghi âm ở IndexedDB, không gửi gì lên mạng. */
 
-const APP_VERSION = '1.0 (16/11/2026)';
+const APP_VERSION = '1.1 (28/11/2026)';
 
 /* ---------- tiện ích ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -191,14 +191,41 @@ function pickVoice() {
   const want = DB.settings.voice;
   return VOICES.find(v => v.voiceURI === want) || VOICES.find(v => /en[-_]GB/i.test(v.lang) && v.localService) || VOICES.find(v => /en[-_]GB/i.test(v.lang)) || VOICES[0] || null;
 }
-function speak(text, onend) {
-  if (!('speechSynthesis' in window)) { toast('Máy này không có giọng đọc'); return; }
-  speechSynthesis.cancel();
+/* iPhone: công tắc im lặng tắt luôn giọng đọc của app web. Xin chế độ "playback"
+   (iOS mới cho phép phát tiếng dù đang im lặng) + phát 1 đoạn âm câm để mở loa. */
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let audioUnlocked = false, CUR_UTT = null;
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* máy cũ không có */ }
+  if (audioUnlocked) return; audioUnlocked = true;
+  try { const a = new Audio(SILENT_WAV); a.play().catch(() => {}); } catch (e) { /* bỏ qua */ }
+}
+/* Gọi speak() ngay trong lúc bấm nút (iPhone đòi vậy). onstatus nhận: 'start' | 'end' | 'silent' | 'error:...' */
+function speak(text, onend, onstatus) {
+  const st = s => { if (onstatus) onstatus(s); };
+  if (!('speechSynthesis' in window)) { toast('Máy này không có giọng đọc'); st('error:none'); return; }
+  unlockAudio();
+  const ss = speechSynthesis;
+  if (ss.speaking || ss.pending) ss.cancel(); /* hủy rồi đọc liền dễ bị iPhone nuốt câu, nên chỉ hủy khi đang đọc */
+  if (!VOICES.length) loadVoices();
   const u = new SpeechSynthesisUtterance(text);
   const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
-  u.rate = Number(DB.settings.rate) || 1;
-  if (onend) u.onend = onend;
-  speechSynthesis.speak(u);
+  u.rate = Number(DB.settings.rate) || 1; u.volume = 1;
+  let started = false;
+  u.onstart = () => { started = true; st('start'); };
+  u.onend = () => { st('end'); if (onend) onend(); };
+  u.onerror = e => { started = true; st('error:' + (e && e.error || '')); };
+  CUR_UTT = u; /* giữ tham chiếu, kẻo trình duyệt dọn mất giữa chừng */
+  ss.resume(); ss.speak(u);
+  setTimeout(() => { if (!started) st('silent'); }, 3000);
+}
+const SOUND_HINT = 'Không nghe tiếng thì: (1) tắt chế độ Im lặng: gạt công tắc bên hông iPhone cho hết thấy màu cam (máy đời mới không có công tắc thì vuốt mở Trung tâm điều khiển, tắt biểu tượng chuông gạch chéo), (2) bấm nút tăng âm lượng, (3) bấm lại ▶.';
+function soundStatus(box, s) {
+  if (!box) return;
+  if (s === 'start') box.innerHTML = '<span class="ok">Đang đọc...</span> <span class="muted">' + SOUND_HINT + '</span>';
+  else if (s === 'end') box.innerHTML = '<span class="muted">Đọc xong. ' + SOUND_HINT + '</span>';
+  else if (s === 'silent') box.innerHTML = `<span class="bad">Máy chưa phát được tiếng.</span> ${SOUND_HINT} Vẫn không được thì vào Cài đặt (⚙︎), bấm Thử tiếng, chụp màn hình gửi anh.`;
+  else if (s.startsWith('error')) box.innerHTML = `<span class="bad">Lỗi giọng đọc (${esc(s.slice(6) || 'không rõ')}).</span> ${SOUND_HINT}`;
 }
 
 /* ---------- định tuyến ---------- */
@@ -392,9 +419,22 @@ function bindTestDelete(el) {
   };
 }
 
+/* Đề Nghe, Đọc thật có bản quyền nên app không chép vào. Chỉ chỗ lấy đề miễn phí chính chủ. */
+function testSources(type) {
+  const L = type === 'L';
+  const link = (href, text) => `<a class="btn soft block" style="margin-top:8px" href="${href}" target="_blank" rel="noopener">${text}</a>`;
+  return `<div class="card" style="border:2px solid var(--brand)"><h2>Đề ${L ? 'Nghe' : 'Đọc'} để làm</h2>
+    <p class="small">Đề thật có bản quyền nên app không chép vào được. Chị làm đề miễn phí của chính bên ra đề (cần mạng) hoặc trong sách Cambridge, xong quay lại đây bấm <b>Chấm đề ${L ? 'Nghe' : 'Đọc'}</b> để lưu điểm.</p>
+    ${L ? link(LINKS.bcListening, '🎧 Đề Nghe miễn phí có tiếng (British Council)') : link(LINKS.bcReading, '📖 Bài Đọc mẫu miễn phí (British Council)')}
+    ${link(LINKS.familiar, '💻 Bài thi thử trên máy, đủ 4 kỹ năng (British Council)')}
+    ${link(LINKS.ieltsSample, '📝 Câu hỏi mẫu thi trên máy (ielts.org)')}
+    <p class="tiny muted" style="margin-top:8px">Sách: Cambridge IELTS Academic (số càng lớn càng sát đề mới), có đĩa tiếng và đáp án.</p></div>`;
+}
+
 function vListen(el) {
   const last = DB.drills.slice().sort((a, b) => b.ts - a.ts)[0];
   el.innerHTML = `
+  ${testSources('L')}
   <div class="card"><h2>Bẫy chính tả</h2>
     <p class="small">Máy đọc giọng Anh: tên đánh vần, số điện thoại, ngày tháng, giá tiền, mã bưu chính, giờ, và câu người nói đổi ý. Chị gõ lại, sai một chữ là mất câu như thi thật.</p>
     <a class="btn primary block" href="#drill">Luyện 10 câu</a>
@@ -418,6 +458,7 @@ function vListen(el) {
 /* ---------- ĐỌC ---------- */
 function vRead(el) {
   el.innerHTML = `
+  ${testSources('R')}
   <div class="card"><h2>Chấm đề Đọc thật</h2>
     <p class="small">Có đồng hồ 60 phút và nhắc nhịp từng bài. Làm đề xong bấm câu sai vào, app đổi ra band Academic.</p>
     <a class="btn primary block" href="#sheet/R">Chấm đề Đọc</a>${testHistory('R')}
@@ -630,10 +671,17 @@ function voiceBox() {
   return `<div class="card"><details><summary>Giọng đọc và tốc độ</summary>
     <label for="vsel">Giọng</label><select id="vsel">${opts([['', 'Tự chọn giọng Anh (Anh quốc)'], ...vs], DB.settings.voice)}</select>
     <label for="vrate">Tốc độ</label><select id="vrate">${opts([[0.85, 'Chậm'], [1, 'Bình thường'], [1.1, 'Nhanh'], [1.2, 'Rất nhanh']], DB.settings.rate)}</select>
-    <p class="tiny muted">Đề thật có cả giọng Anh, Úc, Mỹ. Đổi giọng qua lại cho quen tai. Giọng nằm sẵn trong iPhone nên không cần mạng.</p></details></div>`;
+    <p class="tiny muted">Đề thật có cả giọng Anh, Úc, Mỹ. Đổi giọng qua lại cho quen tai. Giọng nằm sẵn trong iPhone nên không cần mạng.</p>
+    <button class="btn soft block" id="vtest">🔊 Thử tiếng</button><p class="small" id="vstat"></p></details></div>`;
 }
 function bindVoiceBox(el) {
-  const vs = $('#vsel', el), vr = $('#vrate', el);
+  const vs = $('#vsel', el), vr = $('#vrate', el), vt = $('#vtest', el);
+  if (vt) vt.onclick = () => {
+    const box = $('#vstat', el), v = pickVoice();
+    const info = `Máy có ${VOICES.length} giọng tiếng Anh, đang dùng: ${v ? esc(v.name + ' (' + v.lang + ')') : 'giọng mặc định'}. iOS ${esc((navigator.userAgent.match(/OS (\d+[_\d]*)/) || [])[1] || '?').replace(/_/g, '.')}. Chế độ âm thanh: ${navigator.audioSession ? 'có' : 'không có'}.`;
+    box.innerHTML = info;
+    speak('Hello. If you can hear this, the sound is working.', null, s => { soundStatus(box, s); box.insertAdjacentHTML('beforeend', '<br><span class="tiny muted">' + info + '</span>'); });
+  };
   if (vs) vs.onchange = () => { DB.settings.voice = vs.value; save(); speak('Hello. This is the voice you will hear.'); };
   if (vr) vr.onchange = () => { DB.settings.rate = +vr.value; save(); speak('This is the new speed.'); };
 }
@@ -647,6 +695,7 @@ function vDrill(el) {
     <div class="row between"><b>Câu ${DR.i + 1}/${DR.items.length}</b><span class="chip">${esc(it.kind)}</span></div>
     <button class="btn primary block" id="play" style="margin-top:10px">▶ Nghe</button>
     <p class="tiny muted" id="plays">${DR.plays ? `Đã nghe ${DR.plays} lần. ` : ''}Thi thật chỉ được nghe 1 lần.</p>
+    <p class="small" id="sstat">${DR.plays ? '' : `<span class="muted">${SOUND_HINT}</span>`}</p>
     <label for="ans">${esc(it.label)}</label>
     <input id="ans" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="${it.im}" ${DR.checked ? 'disabled' : ''} value="${esc(DR.checked ? DR.res[DR.i].typed : '')}">
     <div id="fb"></div>
@@ -658,7 +707,7 @@ function vDrill(el) {
     $('#fb', el).innerHTML = `<div class="res ${r.ok ? 'ok' : 'bad'}"><b>${r.ok ? '✓ Đúng' : '✗ Sai'}</b>${r.ok ? '' : `. Đáp án: <b>${esc(it.answer)}</b>`}<div class="small" style="margin-top:6px">Máy đã đọc: "${esc(it.say)}"</div><div class="small" style="margin-top:4px">${esc(it.tip)}</div></div>`;
   };
   paintFb();
-  $('#play', el).onclick = () => { DR.plays++; $('#plays', el).textContent = `Đã nghe ${DR.plays} lần. Thi thật chỉ được nghe 1 lần.`; speak(it.say); };
+  $('#play', el).onclick = () => { DR.plays++; $('#plays', el).textContent = `Đã nghe ${DR.plays} lần. Thi thật chỉ được nghe 1 lần.`; speak(it.say, null, s => soundStatus($('#sstat', el), s)); };
   const check = () => {
     const typed = $('#ans', el).value;
     if (!typed.trim()) { toast('Gõ đáp án trước đã'); return; }

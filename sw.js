@@ -1,7 +1,7 @@
 /* Service worker cho app IELTS 8.0
    Cất toàn bộ app vào máy để chạy offline.
    Mỗi lần sửa file thì tăng số VERSION để iPhone tải bản mới. */
-const VERSION = 'ielts8-v1';
+const VERSION = 'ielts8-v2';
 const FILES = [
   './', 'index.html', 'app.js', 'data.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-512-maskable.png', 'apple-touch-icon.png'
