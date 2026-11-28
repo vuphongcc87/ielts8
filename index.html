@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="description" content="App luyện thi IELTS Academic 8.0, dùng riêng.">
+<title>IELTS 8.0</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IELTS 8.0">
+<style>
+:root{
+  --bg:#f4f6fb; --card:#ffffff; --ink:#111827; --muted:#5b6474; --line:#e3e7ef;
+  --head:#1e3a8a; --brand:#1d4ed8; --brand-ink:#ffffff; --soft:#eef2ff;
+  --ok:#15803d; --ok-bg:#dcfce7; --bad:#b91c1c; --bad-bg:#fee2e2; --warn:#a16207; --warn-bg:#fef9c3;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b1020; --card:#151b2e; --ink:#e7eaf2; --muted:#9aa4b8; --line:#28324b;
+    --head:#172554; --brand:#60a5fa; --brand-ink:#0b1020; --soft:#1c2540;
+    --ok:#4ade80; --ok-bg:#12321f; --bad:#f87171; --bad-bg:#3a1517; --warn:#facc15; --warn-bg:#3a3110;
+    --shadow:none; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.5;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:30;background:var(--head);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px;min-height:52px}
+header h1{margin:0;font-size:19px;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:10px;padding:7px 11px;font-size:16px;cursor:pointer}
+header button[hidden]{display:none}
+main{max-width:760px;margin:0 auto;padding:14px 16px calc(96px + env(safe-area-inset-bottom))}
+nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav#tabs a{flex:1;text-align:center;text-decoration:none;color:var(--muted);font-size:11.5px;padding:7px 0 6px;font-weight:600}
+nav#tabs a span{display:block;font-size:21px;line-height:1.2}
+nav#tabs a.on{color:var(--brand)}
+h2{font-size:18px;margin:0 0 8px}
+h3{font-size:16px;margin:14px 0 6px}
+p{margin:6px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 14px;box-shadow:var(--shadow)}
+.muted{color:var(--muted)} .small{font-size:14px} .tiny{font-size:12.5px}
+.ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.grow{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:16px;font-weight:600;cursor:pointer;text-decoration:none;min-height:44px}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.soft{background:var(--soft);border-color:transparent;color:var(--brand)}
+.btn.danger{color:var(--bad)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45}
+.btn.sm{min-height:34px;padding:6px 10px;font-size:14px;border-radius:10px}
+.chip{display:inline-block;background:var(--soft);color:var(--brand);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.chip.ok{background:var(--ok-bg);color:var(--ok)} .chip.bad{background:var(--bad-bg);color:var(--bad)} .chip.warn{background:var(--warn-bg);color:var(--warn)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{background:var(--soft);border-radius:12px;padding:8px 4px;text-align:center}
+.tile b{display:block;font-size:24px;line-height:1.2}
+.tile small{font-size:12.5px;color:var(--muted)}
+.big{font-size:34px;font-weight:800;line-height:1.1}
+.note{background:var(--warn-bg);color:var(--ink);border-radius:12px;padding:10px 12px;font-size:15px}
+.note.blue{background:var(--soft)}
+.note.green{background:var(--ok-bg)}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px;font-weight:600}
+input,select,textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{min-height:120px;resize:vertical;line-height:1.55}
+textarea.essay{min-height:340px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--brand);flex:none}
+.check{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:15px}
+label.check{color:var(--ink);font-weight:500}
+ul.clean{list-style:none;padding:0;margin:0}
+ul.tips{padding-left:20px;margin:6px 0} ul.tips li{margin:4px 0;font-size:15.5px}
+.item{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit}
+.item:first-child{border-top:0}
+.item .grow{min-width:0}
+.item .t{font-weight:600;font-size:15.5px}
+.item .s{font-size:13px;color:var(--muted)}
+.arrow{color:var(--muted);font-size:20px}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:3px;margin:8px 0}
+.seg button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14.5px;font-weight:600;padding:8px 4px;border-radius:9px;cursor:pointer}
+.seg button.on{background:var(--card);color:var(--brand);box-shadow:var(--shadow)}
+.qgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.qgrid button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-height:42px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.qgrid button.x{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.timer{font-variant-numeric:tabular-nums;font-size:30px;font-weight:800}
+.timer.over{color:var(--bad)}
+.sticky{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:5;background:var(--bg);padding:8px 0}
+.prompt{white-space:pre-wrap;font-size:16px}
+.cue{border:2px solid var(--line);border-radius:14px;padding:12px}
+.cue ul{margin:6px 0;padding-left:20px}
+.chart{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;margin:6px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table.data{width:100%;border-collapse:collapse;font-size:15px}
+table.data th,table.data td{border:1px solid var(--line);padding:6px 8px;text-align:right}
+table.data th:first-child,table.data td:first-child{text-align:left}
+table.data th{background:var(--soft)}
+.steps{counter-reset:s}
+.steps div{border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;background:var(--soft)}
+.steps div::before{counter-increment:s;content:counter(s) ". ";font-weight:800;color:var(--brand)}
+.steps .down{border:0;background:none;text-align:center;padding:2px;color:var(--muted)}
+.steps .down::before{content:none}
+.mapwrap{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:620px){.mapwrap{grid-template-columns:1fr 1fr}}
+.mapwrap figure{margin:0}.mapwrap figcaption{font-weight:700;text-align:center;font-size:14px}
+svg .ax{stroke:var(--line)} svg .tx{fill:var(--muted);font-size:10px}
+.flash{border:2px dashed var(--line);border-radius:14px;padding:14px;min-height:120px}
+.res{border-radius:12px;padding:10px 12px;margin-top:10px;font-size:15.5px}
+.res.ok{background:var(--ok-bg)} .res.bad{background:var(--bad-bg)}
+.rec{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.rec audio{width:100%;max-width:340px;height:40px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ef4444;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+details summary{cursor:pointer;font-weight:600;color:var(--brand);padding:4px 0}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.on{opacity:.95}
+#update{position:fixed;left:12px;right:12px;top:calc(60px + env(safe-area-inset-top));z-index:40;background:var(--card);border:1px solid var(--brand);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#update[hidden]{display:none}
+.hr{height:1px;background:var(--line);margin:12px 0}
+</style>
+</head>
+<body>
+<header>
+  <button id="back" hidden aria-label="Quay lại">‹ Lại</button>
+  <h1 id="title">IELTS 8.0</h1>
+  <button id="gear" aria-label="Cài đặt">⚙︎</button>
+</header>
+<main id="app"></main>
+<nav id="tabs">
+  <a href="#home" data-tab="home"><span>🏠</span>Tổng quan</a>
+  <a href="#listen" data-tab="listen"><span>🎧</span>Nghe</a>
+  <a href="#read" data-tab="read"><span>📖</span>Đọc</a>
+  <a href="#write" data-tab="write"><span>✍️</span>Viết</a>
+  <a href="#speak" data-tab="speak"><span>🗣️</span>Nói</a>
+</nav>
+<div id="toast"></div>
+<div id="update" hidden><span class="grow small">Có bản mới của app.</span><button class="btn sm primary" id="doUpdate">Cập nhật</button></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
