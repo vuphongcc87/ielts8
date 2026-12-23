@@ -2,7 +2,7 @@
 /* App IELTS 8.0 (Đợt 1). Chạy hoàn toàn trong máy:
    dữ liệu ở localStorage, bản ghi âm ở IndexedDB, không gửi gì lên mạng. */
 
-const APP_VERSION = '1.3 (28/11/2026)';
+const APP_VERSION = '1.4 (23/12/2026)';
 
 /* ---------- tiện ích ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -196,8 +196,11 @@ function pickVoice() {
    (iOS mới cho phép phát tiếng dù đang im lặng) + phát 1 đoạn âm câm để mở loa. */
 const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 let audioUnlocked = false, CUR_UTT = null;
+/* 'playback' thì iPhone CHẶN micro, nên trước khi ghi âm phải đổi sang 'play-and-record',
+   thả micro xong mới trả về 'playback'. Đừng đặt thẳng audioSession.type ở chỗ khác. */
+function setAudioMode(mode) { try { if (navigator.audioSession) navigator.audioSession.type = mode; } catch (e) { /* máy cũ không có */ } }
 function unlockAudio() {
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* máy cũ không có */ }
+  if (!Rec.busy && !(Rec.stream && Rec.stream.active)) setAudioMode('playback');
   if (audioUnlocked) return; audioUnlocked = true;
   try { const a = new Audio(SILENT_WAV); a.play().catch(() => {}); } catch (e) { /* bỏ qua */ }
 }
@@ -238,7 +241,7 @@ const ROUTES = {
   read: { tab: 'read', title: 'Đọc', fn: vRead },
   write: { tab: 'write', title: 'Viết', fn: vWrite },
   speak: { tab: 'speak', title: 'Nói', fn: vSpeak },
-  sheet: { tab: a => a === 'R' ? 'read' : 'listen', back: a => a === 'R' ? 'read' : 'listen', title: a => a === 'R' ? 'Chấm đề Đọc' : 'Chấm đề Nghe', fn: vSheet },
+  sheet: { tab: a => a === 'R' ? 'read' : 'listen', back: a => a === 'R' ? 'read' : 'listen', title: a => a === 'R' ? 'Nhập điểm đề Đọc' : 'Nhập điểm đề Nghe', fn: vSheet },
   drill: { tab: 'listen', back: 'listen', title: 'Bẫy chính tả Nghe', fn: vDrill },
   rtest: { tab: 'read', back: 'read', title: 'Làm đề Đọc', fn: vRTest },
   ltest: { tab: 'listen', back: 'listen', title: 'Làm đề Nghe', fn: vLTest },
@@ -291,7 +294,7 @@ function weekPlan() {
   let phase, items, tip = '';
   if (no === 1 || !entryDone) {
     phase = 'Bài đo đầu vào';
-    items = [['Chấm 1 đề Nghe', +ever.L, 1, '#sheet/L'], ['Chấm 1 đề Đọc (bấm giờ 60 phút)', +ever.R, 1, '#sheet/R'],
+    items = [['Làm 1 đề Nghe 40 câu, rồi nhập điểm', +ever.L, 1, '#listen'], ['Làm 1 đề Đọc (60 phút)', +ever.R, 1, '#read'],
       ['Viết 1 bài Task 1 (20 phút)', +ever.W1, 1, '#write'], ['Viết 1 bài Task 2 (40 phút)', +ever.W2, 1, '#write'], ['Nói thử đủ 3 phần', +ever.SF, 1, '#speaker/full']];
   } else if (hasEx && left <= 7) {
     phase = 'Tuần thi: giữ sức';
@@ -303,7 +306,7 @@ function weekPlan() {
       ['Lượt bẫy chính tả', c.D, 2, '#drill'], ['Đề Nghe hoặc Đọc', c.L + c.R, 2, '#listen']];
   } else {
     phase = 'Thi thử mỗi tuần';
-    items = [['Đề Nghe', c.L, 1, '#sheet/L'], ['Đề Đọc', c.R, 1, '#sheet/R'], ['Bài Task 1', c.W1, 1, '#write'], ['Bài Task 2', c.W2, 2, '#write'],
+    items = [['Đề Nghe', c.L, 1, '#listen'], ['Đề Đọc', c.R, 1, '#read'], ['Bài Task 1', c.W1, 1, '#write'], ['Bài Task 2', c.W2, 2, '#write'],
       ['Nói đủ 3 phần', c.SF, 1, '#speaker/full'], ['Lượt bẫy chính tả', c.D, 1, '#drill']];
   }
   return { no, phase, items, entryDone, tip };
@@ -389,7 +392,7 @@ function vHome(el) {
     ${ms && ms.tet ? `<p class="small warn">${ms.tet}</p>` : ''}
     <div>${wp.items.map(([label, n, t, href]) => `<a class="item" href="${href}"><span>${n >= t ? '✅' : '⬜'}</span><div class="grow t">${esc(label)}</div><span class="small muted">${Math.min(n, t)}/${t}</span><span class="arrow">›</span></a>`).join('')}</div>
     <details style="margin-top:6px"><summary>Lộ trình cả đợt</summary><ul class="tips">
-      <li>Năm 2016 chị được 7.0. Đã 10 năm và chị học thạc sĩ ở Anh, nên điểm thật bây giờ có thể khác nhiều. Bài đo tuần 1 sẽ nói thật chị đang đứng đâu.</li>
+      <li>Điểm thi cũ có thể khác nhiều so với bây giờ. Bài đo tuần 1 sẽ cho biết chị đang đứng ở đâu.</li>
       <li>Đo ra từ 7.5 trở lên: ước chừng 6 đến 8 tuần. Đo ra quanh 7.0: ước chừng 10 đến 12 tuần, Viết thường là chỗ tốn công nhất.</li>
       ${ms ? ms.li.map(x => `<li>${x}</li>`).join('') + '<li>Tới mốc thi thử mà điểm an toàn còn xa 8.0 thì nên dời ngày thi, đừng đi thi cho có.</li>'
         : '<li>Tuần 2 đến 5: dồn sức vào kỹ năng thấp nhất. Từ tuần 6: mỗi tuần thi thử đủ 4 kỹ năng.</li><li>Đăng ký thi khi 2 đến 3 lần thi thử liên tiếp đạt 8.0 theo điểm an toàn.</li>'}
@@ -428,7 +431,7 @@ function testSources(type) {
   const L = type === 'L';
   const link = (href, text) => `<a class="btn soft block" style="margin-top:8px" href="${href}" target="_blank" rel="noopener">${text}</a>`;
   return `<div class="card" style="border:2px solid var(--brand)"><h2>Đề ${L ? 'Nghe' : 'Đọc'} để làm</h2>
-    <p class="small">Đề thật có bản quyền nên app không chép vào được. Chị làm đề miễn phí của chính bên ra đề (cần mạng) hoặc trong sách Cambridge, xong quay lại đây bấm <b>Chấm đề ${L ? 'Nghe' : 'Đọc'}</b> để lưu điểm.</p>
+    <p class="small">Đề thật có bản quyền nên app không chép vào được. Chị làm đề miễn phí của chính bên ra đề (cần mạng) hoặc trong sách Cambridge, xong quay lại đây bấm <b>Nhập điểm đề ${L ? 'Nghe' : 'Đọc'}</b> để lưu lại.</p>
     ${L ? link(LINKS.bcListening, '🎧 Đề Nghe miễn phí có tiếng (British Council)') : link(LINKS.bcReading, '📖 Bài Đọc mẫu miễn phí (British Council)')}
     ${link(LINKS.familiar, '💻 Bài thi thử trên máy, đủ 4 kỹ năng (British Council)')}
     ${link(LINKS.ieltsSample, '📝 Câu hỏi mẫu thi trên máy (ielts.org)')}
@@ -445,9 +448,9 @@ function vListen(el) {
     <a class="btn primary block" href="#drill">Luyện 10 câu</a>
     ${last ? `<p class="small muted">Lượt gần nhất: đúng ${last.correct}/${last.total} (${dmy(last.date)}). Đã luyện ${DB.drills.length} lượt.</p>` : ''}
   </div>
-  <div class="card"><h2>Chấm đề Nghe thật</h2>
+  <div class="card"><h2>Nhập điểm đề Nghe thật</h2>
     <p class="small">Làm đề trong sách Cambridge hoặc bài thi thử, xong bấm câu sai vào đây. App đổi ra band và ghi lại dạng câu hay sai.</p>
-    <a class="btn primary block" href="#sheet/L">Chấm đề Nghe</a>${testHistory('L')}
+    <a class="btn primary block" href="#sheet/L">Nhập điểm đề Nghe</a>${testHistory('L')}
   </div>
   <div class="card"><h2>Thi trên máy: lưu ý phần Nghe</h2><ul class="tips">
     <li>Không có 10 phút chép đáp án như thi giấy. Gõ thẳng vào máy, hết bài chỉ còn <b>2 phút</b> để soát.</li>
@@ -465,9 +468,9 @@ function vRead(el) {
   el.innerHTML = `
   ${ownReadCard()}
   ${testSources('R')}
-  <div class="card"><h2>Chấm đề Đọc thật</h2>
+  <div class="card"><h2>Nhập điểm đề Đọc thật</h2>
     <p class="small">Có đồng hồ 60 phút và nhắc nhịp từng bài. Làm đề xong bấm câu sai vào, app đổi ra band Academic.</p>
-    <a class="btn primary block" href="#sheet/R">Chấm đề Đọc</a>${testHistory('R')}
+    <a class="btn primary block" href="#sheet/R">Nhập điểm đề Đọc</a>${testHistory('R')}
   </div>
   <div class="card"><h2>True / False / Not Given</h2><ul class="tips">
     <li><b>TRUE</b>: bài nói đúng ý đó, thường bằng từ đồng nghĩa.</li>
@@ -494,6 +497,7 @@ function vSheet(el, type) {
   const secs = type === 'L' ? [[1, 10, 'Part 1'], [11, 20, 'Part 2'], [21, 30, 'Part 3'], [31, 40, 'Part 4']] : [[1, 13, 'Passage 1'], [14, 26, 'Passage 2'], [27, 40, 'Passage 3']];
   const sources = [...new Set(DB.tests.map(t => t.source).filter(Boolean))];
   el.innerHTML = `
+  <div class="note blue small" style="margin-bottom:14px"><b>Đây là chỗ nhập điểm, không phải đề.</b> Làm đề trong sách hoặc trên web trước, dò đáp án rồi vào đây bấm những câu sai. Chưa có đề thì <a href="${type === 'R' ? '#read' : '#listen'}">chọn đề ở mục ${type === 'R' ? 'Đọc' : 'Nghe'}</a>.</div>
   ${type === 'R' ? `<div class="card" id="tbox"><div class="row between"><div><div class="timer">60:00</div><div class="tiny muted" id="pace"></div></div><div class="row"><button class="btn sm primary" data-tm="toggle">Bắt đầu</button><button class="btn sm" data-tm="reset">Làm lại</button></div></div></div>` : ''}
   <div class="card">
     <label for="src">Đề nào</label>
@@ -511,6 +515,10 @@ function vSheet(el, type) {
   const paintResult = () => {
     const raw = getRaw();
     if (raw === null) { result.innerHTML = '<p class="muted">Nhập số câu đúng (0 đến 40) để xem band.</p>'; return; }
+    if (st.mode === 'grid' && !st.wrong.length) {
+      result.innerHTML = '<p class="muted">Chưa bấm câu sai nào nên chưa tính điểm. Bấm những câu sai ở trên để xem band.</p><button class="btn soft block" id="saveT">Đúng hết 40 câu, lưu band 9.0</button>';
+      return;
+    }
     const band = rawToBand(type, raw);
     const next = (type === 'L' ? BAND_L : BAND_R).slice().reverse().find(x => x[1] > band);
     result.innerHTML = `<div class="row between"><div>Đúng <b>${raw}</b>/40</div><div class="big ${band >= 8 ? 'ok' : ''}">${fmtB(band)}</div></div>
@@ -1118,16 +1126,31 @@ const SELF = [
   'Tốc độ vừa phải, không vội ở câu khó'
 ];
 
-const Rec = { stream: null, mr: null, chunks: [], key: null, t0: 0 };
+const Rec = { stream: null, mr: null, chunks: [], key: null, t0: 0, busy: false };
 async function micEnsure() {
   if (Rec.stream && Rec.stream.active) return Rec.stream;
-  Rec.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  if ('speechSynthesis' in window) speechSynthesis.cancel(); /* đang đọc câu hỏi thì ngưng, kẻo thu lẫn tiếng máy */
+  Rec.busy = true; setAudioMode('play-and-record');
+  try {
+    try { Rec.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) {
+      if (!e || e.name !== 'InvalidStateError') throw e;
+      setAudioMode('auto'); Rec.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+  } catch (e) { setAudioMode('playback'); throw e; } finally { Rec.busy = false; }
   return Rec.stream;
 }
-function micRelease() { if (Rec.stream) { Rec.stream.getTracks().forEach(t => t.stop()); Rec.stream = null; } }
+function micRelease() { if (Rec.stream) { Rec.stream.getTracks().forEach(t => t.stop()); Rec.stream = null; setAudioMode('playback'); } }
+/* Nói đúng nguyên nhân, đừng đổ hết cho quyền micro */
+function micError(e) {
+  const n = (e && e.name) || '';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Chưa cho phép dùng micro. Bấm lại và chọn Cho phép.';
+  if (n === 'NotFoundError') return 'Không tìm thấy micro trên máy này.';
+  return `Không mở được micro (${n || 'không rõ lỗi'}). Đóng hẳn app, mở lại rồi thử. Vẫn lỗi thì chụp màn hình này.`;
+}
 async function recStart(key) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast('Máy này chưa ghi âm được trong app'); return false; }
-  try { await micEnsure(); } catch (e) { toast('Chưa cho phép dùng micro. Bấm lại và chọn Cho phép.'); return false; }
+  try { await micEnsure(); } catch (e) { toast(micError(e), 5000); return false; }
   if (Rec.mr) await recStop();
   const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
   const mr = type ? new MediaRecorder(Rec.stream, { mimeType: type }) : new MediaRecorder(Rec.stream);
@@ -1317,7 +1340,7 @@ function vSpeaker(el, mode) {
     const p2 = t.closest('[data-p2]');
     if (p2) {
       const a = p2.dataset.p2;
-      if (a === 'start') { try { await micEnsure(); } catch (err) { toast('Không có micro: vẫn bấm giờ nhưng không ghi âm'); } sp.p2s = 'prep'; sp.prepAt = Date.now(); saveSP(); paintP2(); }
+      if (a === 'start') { try { await micEnsure(); } catch (err) { toast(micError(err) + ' Đồng hồ vẫn chạy nhưng không ghi âm.', 5000); } sp.p2s = 'prep'; sp.prepAt = Date.now(); saveSP(); paintP2(); }
       else if (a === 'talk') goTalk();
       else if (a === 'stop') stopTalk();
       else if (a === 'again') { sp.p2s = 'idle'; sp.p2secs = 0; saveSP(); paintP2(); }
